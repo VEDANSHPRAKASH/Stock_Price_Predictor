@@ -1,8 +1,3 @@
-"""
-StockSense AI - Production Backend
-MNC-Level Upgrades: REST API, Feature Engineering (RSI/MACD/Bollinger),
-5 ML Models, Walk-Forward Validation, Persistence, Multi-CSV support.
-"""
 import os, copy, logging, traceback
 from datetime import datetime, timedelta
 from pathlib import Path
