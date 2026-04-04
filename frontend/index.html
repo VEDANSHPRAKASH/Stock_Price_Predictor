@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Stock Price Predictor AI</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+
+/*TOKENS & RESET*/
+:root {
+  --ink:       #0a0e1a;
+  --ink2:      #111827;
+  --surface:   #141c2e;
+  --panel:     #0f1724;
+  --border:    rgba(99,183,255,.12);
+  --border2:   rgba(99,183,255,.06);
+  --blue:      #3b82f6;
+  --blue-glow: rgba(59,130,246,.25);
+  --cyan:      #06b6d4;
+  --green:     #10b981;
+  --red:       #f43f5e;
+  --gold:      #f59e0b;
+  --text:      #cbd5e1;
+  --text-dim:  #475569;
+  --text-muted:#334155;
+  --white:     #f1f5f9;
+  --r:         10px;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;font-size:14px;}
+body{
+  background:var(--ink);
+  color:var(--text);
+  font-family:'Syne',sans-serif;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/*BACKGROUND*/
+.bg-noise{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    radial-gradient(ellipse 70% 60% at 20% 10%, rgba(59,130,246,.07), transparent),
+    radial-gradient(ellipse 50% 50% at 80% 80%, rgba(6,182,212,.05), transparent);
+}
+.bg-grid{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    linear-gradient(var(--border2) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border2) 1px, transparent 1px);
+  background-size:40px 40px;
+  mask-image:radial-gradient(ellipse 90% 90% at 50% 0%, black 30%, transparent 100%);
+}
+
+/*LAYOUT*/
+.page{
+  position:relative;z-index:1;
+  max-width:1440px;margin:0 auto;padding:24px 28px;
+  display:grid;
+  grid-template-rows:auto auto 1fr auto;
+  gap:0;
+  min-height:100vh;
+}
+
+/*HEADER*/
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:18px 28px;
+  background:rgba(15,23,36,.8);
+  border:1px solid var(--border);
+  border-radius:14px;
+  backdrop-filter:blur(20px);
+  margin-bottom:20px;
+  animation:fadeDown .5s ease both;
+}
+@keyframes fadeDown{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:translateY(0)}}
+
+.logo{display:flex;align-items:center;gap:12px;}
+.logo-mark{
+  width:40px;height:40px;border-radius:10px;
+  background:linear-gradient(135deg,var(--blue),var(--cyan));
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;font-weight:800;color:#fff;
+  font-family:'DM Serif Display',serif;
+  box-shadow:0 0 24px var(--blue-glow);
+}
+.logo-name{
+  font-family:'DM Serif Display',serif;
+  font-size:22px;color:var(--white);letter-spacing:-.3px;
+}
+.logo-name span{color:var(--blue);}
+.logo-sub{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:10px;color:var(--text-dim);letter-spacing:2px;
+  text-transform:uppercase;margin-top:1px;
+}
+
+.header-center{
+  display:flex;gap:24px;align-items:center;
+}
+.stat-pill{
+  display:flex;flex-direction:column;align-items:center;
+  padding:6px 18px;
+  border:1px solid var(--border);border-radius:8px;
+  background:rgba(59,130,246,.05);
+}
+.stat-pill-label{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:9px;letter-spacing:2px;color:var(--text-dim);text-transform:uppercase;
+}
+.stat-pill-val{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:14px;font-weight:600;color:var(--white);margin-top:1px;
+}
+
+.status-badge{
+  display:flex;align-items:center;gap:8px;
+  padding:8px 16px;border-radius:8px;
+  font-family:'IBM Plex Mono',monospace;font-size:11px;
+  border:1px solid var(--border);
+}
+.status-dot{
+  width:8px;height:8px;border-radius:50%;
+  background:var(--green);box-shadow:0 0 8px var(--green);
+  animation:blink 2s ease infinite;
+}
+.status-dot.red{background:var(--red);box-shadow:0 0 8px var(--red);}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+
+/*CONTROL STRIP*/
+.controls{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  padding:16px 20px;
+  background:rgba(15,23,36,.7);
+  border:1px solid var(--border);
+  border-radius:12px;
+  backdrop-filter:blur(16px);
+  margin-bottom:20px;
+  animation:fadeDown .5s .1s ease both;
+}
+
+.ctrl-label{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--text-dim);
+  flex-shrink:0;
+}
+
+select,input[type=number]{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:9px 14px;
+  font-family:'IBM Plex Mono',monospace;font-size:12px;
+  color:var(--white);outline:none;cursor:pointer;
+  transition:border-color .2s, box-shadow .2s;
+  appearance:none;
+  -webkit-appearance:none;
+}
+select:focus,input[type=number]:focus{
+  border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-glow);
+}
+input[type=number]{width:72px;text-align:center;}
+
+.btn{
+  padding:9px 22px;border:none;border-radius:8px;
+  font-family:'Syne',sans-serif;font-size:12px;font-weight:700;
+  letter-spacing:.5px;text-transform:uppercase;cursor:pointer;
+  transition:all .18s;position:relative;overflow:hidden;
+}
+.btn::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(rgba(255,255,255,.08),transparent);
+  opacity:0;transition:opacity .18s;
+}
+.btn:hover::after{opacity:1;}
+
+.btn-primary{
+  background:linear-gradient(135deg,var(--blue),var(--cyan));
+  color:#fff;box-shadow:0 0 20px var(--blue-glow);
+}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 4px 28px rgba(59,130,246,.45);}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+
+.btn-outline{
+  background:transparent;color:var(--text);
+  border:1px solid var(--border);
+}
+.btn-outline:hover{border-color:var(--blue);color:var(--blue);}
+
+.sep{width:1px;height:32px;background:var(--border);flex-shrink:0;}
+
+/*MAIN GRID*/
+.grid{
+  display:grid;
+  grid-template-columns:320px 1fr;
+  grid-template-rows:auto auto 1fr;
+  gap:16px;
+}
+
+/*CARDS*/
+.card{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  padding:20px;
+  position:relative;overflow:hidden;
+  backdrop-filter:blur(12px);
+  animation:fadeUp .5s ease both;
+}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--blue),transparent);
+  opacity:.4;
+}
+
+.card-title{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:9px;font-weight:600;letter-spacing:3px;text-transform:uppercase;
+  color:var(--blue);margin-bottom:16px;
+  display:flex;align-items:center;gap:8px;
+}
+.card-title::before{
+  content:'';width:3px;height:12px;
+  background:var(--blue);border-radius:2px;
+}
+
+/*KPI CARDS*/
+.kpi-row{
+  grid-column:1/-1;
+  display:grid;grid-template-columns:repeat(5,1fr);gap:12px;
+}
+.kpi{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  padding:16px 20px;
+  animation:fadeUp .5s ease both;
+  transition:border-color .2s,box-shadow .2s;
+}
+.kpi:hover{border-color:rgba(59,130,246,.3);box-shadow:0 0 20px var(--blue-glow);}
+.kpi-label{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--text-dim);
+}
+.kpi-val{
+  font-family:'DM Serif Display',serif;
+  font-size:26px;color:var(--white);margin:6px 0 2px;letter-spacing:-.5px;
+}
+.kpi-sub{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:11px;color:var(--text-dim);
+}
+.kpi-badge{
+  display:inline-flex;align-items:center;gap:3px;
+  padding:2px 8px;border-radius:4px;
+  font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;
+  margin-top:6px;
+}
+.kpi-badge.up{background:rgba(16,185,129,.15);color:var(--green);}
+.kpi-badge.dn{background:rgba(244,63,94,.15);color:var(--red);}
+.kpi-badge.neu{background:rgba(59,130,246,.12);color:var(--blue);}
+
+/*SYMBOLS PANEL*/
+.side-panel{
+  grid-column:1;
+  display:flex;flex-direction:column;gap:16px;
+}
+
+.symbol-list{display:flex;flex-direction:column;gap:8px;}
+.symbol-item{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 14px;
+  border:1px solid var(--border2);
+  border-radius:8px;cursor:pointer;
+  transition:all .18s;
+  background:rgba(255,255,255,.02);
+}
+.symbol-item:hover,.symbol-item.active{
+  border-color:var(--blue);
+  background:rgba(59,130,246,.08);
+}
+.symbol-item.active .sym-name{color:var(--blue);}
+.sym-left{display:flex;align-items:center;gap:10px;}
+.sym-icon{
+  width:34px;height:34px;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:700;font-family:'IBM Plex Mono',monospace;
+  background:var(--surface);color:var(--text);
+}
+.sym-name{font-weight:600;font-size:13px;color:var(--white);}
+.sym-rows{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-dim);margin-top:1px;}
+.sym-badge{
+  font-family:'IBM Plex Mono',monospace;font-size:9px;
+  padding:3px 8px;border-radius:4px;
+}
+.sym-badge.trained{background:rgba(16,185,129,.15);color:var(--green);}
+.sym-badge.untrained{background:rgba(245,158,11,.12);color:var(--gold);}
+
+/* Model comparison table */
+.model-table{width:100%;border-collapse:collapse;}
+.model-table th{
+  font-family:'IBM Plex Mono',monospace;font-size:9px;
+  letter-spacing:2px;text-transform:uppercase;color:var(--text-dim);
+  padding:6px 8px;text-align:left;
+  border-bottom:1px solid var(--border);
+}
+.model-table td{
+  font-family:'IBM Plex Mono',monospace;font-size:11px;
+  color:var(--text);padding:9px 8px;
+  border-bottom:1px solid var(--border2);
+}
+.model-table tr:hover td{background:rgba(59,130,246,.04);}
+.model-table tr.best td{color:var(--white);}
+.model-name-cell{display:flex;align-items:center;gap:6px;}
+.best-star{color:var(--gold);font-size:11px;}
+
+/* Metric bar */
+.metric-bar-row{display:flex;flex-direction:column;gap:10px;}
+.metric-bar{display:flex;flex-direction:column;gap:4px;}
+.metric-bar-header{display:flex;justify-content:space-between;}
+.metric-bar-label{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-dim);}
+.metric-bar-val{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:var(--white);}
+.bar-track{background:rgba(255,255,255,.06);border-radius:4px;height:4px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:4px;transition:width .8s cubic-bezier(.16,1,.3,1);}
+.bar-fill.blue{background:linear-gradient(90deg,var(--cyan),var(--blue));}
+.bar-fill.green{background:linear-gradient(90deg,#059669,var(--green));}
+.bar-fill.gold{background:linear-gradient(90deg,#d97706,var(--gold));}
+.bar-fill.red{background:linear-gradient(90deg,#be123c,var(--red));}
+
+/*CHART AREA*/
+.chart-area{
+  grid-column:2;
+  display:flex;flex-direction:column;gap:16px;
+}
+
+.chart-card{flex:1;}
+.chart-tabs{
+  display:flex;gap:6px;margin-bottom:16px;
+}
+.tab-btn{
+  padding:6px 14px;border-radius:6px;
+  font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:1px;
+  font-weight:500;text-transform:uppercase;cursor:pointer;
+  background:transparent;border:1px solid var(--border);color:var(--text-dim);
+  transition:all .15s;
+}
+.tab-btn.active{
+  background:var(--blue);border-color:var(--blue);color:#fff;
+}
+.tab-btn:hover:not(.active){border-color:var(--blue);color:var(--blue);}
+
+.chart-wrap{position:relative;height:320px;}
+canvas{width:100%!important;}
+
+/* Forecast band */
+.forecast-row{
+  display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;
+}
+.forecast-row::-webkit-scrollbar{height:3px;}
+.forecast-row::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+
+.fc-item{
+  flex-shrink:0;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:8px;padding:12px 16px;min-width:100px;
+  text-align:center;transition:border-color .15s;
+}
+.fc-item:hover{border-color:var(--blue);}
+.fc-item:first-child{
+  border-color:rgba(59,130,246,.4);
+  background:rgba(59,130,246,.07);
+}
+.fc-date{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-dim);}
+.fc-price{
+  font-family:'DM Serif Display',serif;
+  font-size:20px;color:var(--white);margin:4px 0 2px;
+}
+.fc-chg{font-family:'IBM Plex Mono',monospace;font-size:10px;}
+.fc-chg.up{color:var(--green);}
+.fc-chg.dn{color:var(--red);}
+
+/*BOTTOM SECTION — indicators*/
+.bottom-section{
+  grid-column:1/-1;
+  display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;
+}
+
+/*LOADING & TOAST*/
+.loader-overlay{
+  position:fixed;inset:0;z-index:1000;
+  background:rgba(10,14,26,.85);backdrop-filter:blur(8px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;
+  opacity:0;pointer-events:none;transition:opacity .3s;
+}
+.loader-overlay.show{opacity:1;pointer-events:all;}
+.spinner{
+  width:48px;height:48px;border-radius:50%;
+  border:3px solid var(--border);
+  border-top-color:var(--blue);
+  animation:spin .8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loader-text{
+  font-family:'IBM Plex Mono',monospace;font-size:12px;
+  color:var(--text-dim);letter-spacing:2px;
+}
+
+.toast{
+  position:fixed;bottom:28px;right:28px;z-index:2000;
+  padding:12px 20px;border-radius:10px;
+  font-family:'IBM Plex Mono',monospace;font-size:12px;
+  max-width:340px;
+  transform:translateY(60px);opacity:0;
+  transition:all .3s cubic-bezier(.16,1,.3,1);
+  border:1px solid;
+}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.success{background:rgba(16,185,129,.12);color:var(--green);border-color:rgba(16,185,129,.25);}
+.toast.error{background:rgba(244,63,94,.12);color:var(--red);border-color:rgba(244,63,94,.25);}
+.toast.info{background:rgba(59,130,246,.12);color:var(--blue);border-color:rgba(59,130,246,.25);}
+
+/*FOOTER*/
+footer{
+  margin-top:20px;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 20px;
+  border-top:1px solid var(--border);
+  font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-muted);
+  letter-spacing:1px;
+}
+
+/*EMPTY STATE*/
+.empty-state{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;padding:40px;color:var(--text-dim);text-align:center;
+  height:280px;
+}
+.empty-icon{font-size:36px;opacity:.3;}
+.empty-title{font-family:'DM Serif Display',serif;font-size:18px;color:var(--text);}
+.empty-desc{font-family:'IBM Plex Mono',monospace;font-size:11px;line-height:1.6;}
+
+/* scrollbar */
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+
+/* responsive */
+@media(max-width:1100px){
+  .grid{grid-template-columns:1fr;}
+  .chart-area{grid-column:1;}
+  .kpi-row{grid-template-columns:repeat(3,1fr);}
+  .bottom-section{grid-template-columns:1fr 1fr;}
+}
+@media(max-width:700px){
+  .kpi-row{grid-template-columns:1fr 1fr;}
+  .bottom-section{grid-template-columns:1fr;}
+  .header-center{display:none;}
+  .page{padding:12px;}
+}
+</style>
+</head>
+<body>
+
+<div class="bg-noise"></div>
+<div class="bg-grid"></div>
+
+<!-- Loader -->
+<div class="loader-overlay" id="loader">
+  <div class="spinner"></div>
+  <div class="loader-text" id="loaderText">PROCESSING...</div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<div class="page">
+
+<!-- ══ HEADER ══ -->
+<header>
+  <div class="logo">
+    <div class="logo-mark">S</div>
+    <div>
+      <div class="logo-name">Stock<span>PricePredictor</span> AI</div>
+      <div class="logo-sub">Predictive Analytics Platform</div>
+    </div>
+  </div>
+
+  <div class="header-center">
+    <div class="stat-pill">
+      <div class="stat-pill-label">Models</div>
+      <div class="stat-pill-val" id="hdrModels">5</div>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-pill-label">Symbols</div>
+      <div class="stat-pill-val" id="hdrSymbols">—</div>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-pill-label">Features</div>
+      <div class="stat-pill-val">29</div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:10px;align-items:center;">
+    <div class="status-badge">
+      <div class="status-dot" id="apiDot"></div>
+      <span id="apiStatus" style="font-family:'IBM Plex Mono',monospace;font-size:11px;">CONNECTING</span>
+    </div>
+    <div id="clockEl" style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--text-dim);"></div>
+  </div>
+</header>
+
+<!-- ══ CONTROLS ══ -->
+<div class="controls">
+  <span class="ctrl-label">Symbol</span>
+  <select id="symbolSel"></select>
+
+  <div class="sep"></div>
+
+  <span class="ctrl-label">Model</span>
+  <select id="modelSel">
+    <option value="RandomForest">Random Forest</option>
+    <option value="Ridge">Ridge</option>
+    <option value="SVR_RBF">SVR RBF</option>
+    <option value="SVR_Linear">SVR Linear</option>
+    <option value="SVR_Poly">SVR Poly</option>
+  </select>
+
+  <div class="sep"></div>
+
+  <span class="ctrl-label">Forecast Days</span>
+  <input type="number" id="nDays" value="7" min="1" max="30"/>
+
+  <div class="sep"></div>
+
+  <button class="btn btn-primary" id="trainBtn" onclick="trainModel()">⚙ Train</button>
+  <button class="btn btn-primary" id="predictBtn" onclick="runPredict()">▶ Predict</button>
+  <button class="btn btn-outline" onclick="clearAll()">✕ Reset</button>
+</div>
+
+<!-- ══ MAIN GRID ══ -->
+<div class="grid">
+
+  <!-- KPI Row -->
+  <div class="kpi-row">
+    <div class="kpi" style="animation-delay:.05s">
+      <div class="kpi-label">Last Close</div>
+      <div class="kpi-val" id="kpiClose">—</div>
+      <div class="kpi-sub" id="kpiCloseDate">Select a symbol</div>
+    </div>
+    <div class="kpi" style="animation-delay:.1s">
+      <div class="kpi-label">Next Day Forecast</div>
+      <div class="kpi-val" id="kpiNext">—</div>
+      <div class="kpi-badge neu" id="kpiNextChg">Awaiting prediction</div>
+    </div>
+    <div class="kpi" style="animation-delay:.15s">
+      <div class="kpi-label">Best Model</div>
+      <div class="kpi-val" id="kpiBest" style="font-size:18px;margin-top:8px;">—</div>
+      <div class="kpi-sub" id="kpiBestRmse">Train to compare</div>
+    </div>
+    <div class="kpi" style="animation-delay:.2s">
+      <div class="kpi-label">Forecast High</div>
+      <div class="kpi-val" id="kpiHigh">—</div>
+      <div class="kpi-sub" id="kpiHighDate">—</div>
+    </div>
+    <div class="kpi" style="animation-delay:.25s">
+      <div class="kpi-label">Forecast Low</div>
+      <div class="kpi-val" id="kpiLow">—</div>
+      <div class="kpi-sub" id="kpiLowDate">—</div>
+    </div>
+  </div>
+
+  <!-- ── SIDE PANEL ── -->
+  <div class="side-panel">
+
+    <!-- Symbol list -->
+    <div class="card" style="animation-delay:.1s">
+      <div class="card-title">Datasets</div>
+      <div class="symbol-list" id="symbolList">
+        <div class="empty-state" style="height:120px;padding:20px;">
+          <div class="empty-desc">Loading symbols…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Model Comparison -->
+    <div class="card" style="animation-delay:.2s">
+      <div class="card-title">Model Comparison</div>
+      <div id="modelCompare">
+        <div class="empty-state" style="height:160px;padding:20px;">
+          <div class="empty-icon">🤖</div>
+          <div class="empty-desc">Train a model to see performance metrics</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Indicators -->
+    <div class="card" style="animation-delay:.3s">
+      <div class="card-title">Technical Signals</div>
+      <div class="metric-bar-row" id="techSignals">
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text-dim);text-align:center;padding:12px 0;">Predict to see signals</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── CHART AREA ── -->
+  <div class="chart-area">
+
+    <!-- Main Chart -->
+    <div class="card chart-card" style="animation-delay:.15s">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <div class="card-title" style="margin:0">Price Chart</div>
+        <div class="chart-tabs">
+          <button class="tab-btn active" onclick="switchTab('price',this)">Close</button>
+          <button class="tab-btn" onclick="switchTab('volume',this)">Volume</button>
+          <button class="tab-btn" onclick="switchTab('rsi',this)">RSI</button>
+          <button class="tab-btn" onclick="switchTab('macd',this)">MACD</button>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="mainChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Forecast Strip -->
+    <div class="card" style="animation-delay:.2s">
+      <div class="card-title">Forecast Horizon</div>
+      <div class="forecast-row" id="forecastStrip">
+        <div class="empty-state" style="height:80px;padding:20px;width:100%;">
+          <div class="empty-desc">Run prediction to see forecasted prices</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- All-model next-day comparison -->
+    <div class="card" style="animation-delay:.25s">
+      <div class="card-title">All Models — Next Day</div>
+      <div id="allModels">
+        <div class="empty-state" style="height:100px;padding:20px;">
+          <div class="empty-desc">Predict to compare all 5 models</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── BOTTOM: Indicator charts ── -->
+  <div class="bottom-section">
+    <div class="card" style="animation-delay:.3s">
+      <div class="card-title">RSI (14)</div>
+      <div class="chart-wrap" style="height:160px;">
+        <canvas id="rsiChart"></canvas>
+      </div>
+    </div>
+    <div class="card" style="animation-delay:.35s">
+      <div class="card-title">MACD</div>
+      <div class="chart-wrap" style="height:160px;">
+        <canvas id="macdChart"></canvas>
+      </div>
+    </div>
+    <div class="card" style="animation-delay:.4s">
+      <div class="card-title">Bollinger Bands</div>
+      <div class="chart-wrap" style="height:160px;">
+        <canvas id="bbChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end .grid -->
+
+<footer>
+  <span>⬡ StockSense AI v2.0 — Flask · SVR · Ridge · Random Forest · Walk-Forward CV</span>
+  <span>⚠ For educational purposes only. Not financial advice.</span>
+</footer>
+
+</div><!-- end .page -->
+
+<script>
+const API = 'http://localhost:5000';
+let mainChart=null, rsiChart=null, macdChart=null, bbChart=null;
+let currentSymbol=null, lastPrediction=null, allMetrics={};
+let currentTab='price';
+
+// ── Chart.js defaults ────────────────────────────────────────────────────
+Chart.defaults.color          = '#475569';
+Chart.defaults.borderColor    = 'rgba(99,183,255,.08)';
+Chart.defaults.font.family    = "'IBM Plex Mono', monospace";
+Chart.defaults.font.size      = 10;
+
+const CHART_OPT = (yLabel='', minY=undefined) => ({
+  responsive:true, maintainAspectRatio:false,
+  animation:{duration:600},
+  interaction:{mode:'index', intersect:false},
+  plugins:{
+    legend:{display:false},
+    tooltip:{
+      backgroundColor:'rgba(15,23,36,.95)',
+      borderColor:'rgba(99,183,255,.2)',
+      borderWidth:1,
+      titleFont:{family:"'IBM Plex Mono',monospace", size:10},
+      bodyFont:{family:"'IBM Plex Mono',monospace", size:11},
+      padding:10,
+    },
+  },
+  scales:{
+    x:{grid:{color:'rgba(99,183,255,.05)'}, ticks:{maxTicksLimit:8, maxRotation:0}},
+    y:{
+      grid:{color:'rgba(99,183,255,.05)'},
+      ticks:{callback:v=>typeof v==='number'?v.toFixed(2):v},
+      min: minY,
+    },
+  },
+});
+
+// ── Clock ────────────────────────────────────────────────────────────────
+setInterval(()=>{
+  const n=new Date();
+  document.getElementById('clockEl').textContent =
+    n.toTimeString().slice(0,8);
+},1000);
+
+// ── Toast ────────────────────────────────────────────────────────────────
+function toast(msg,type='info'){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.className=`toast ${type} show`;
+  setTimeout(()=>el.classList.remove('show'),3200);
+}
+
+// ── Loader ───────────────────────────────────────────────────────────────
+function showLoader(txt='PROCESSING...'){
+  document.getElementById('loaderText').textContent=txt;
+  document.getElementById('loader').classList.add('show');
+}
+function hideLoader(){document.getElementById('loader').classList.remove('show');}
+
+// ── API health ───────────────────────────────────────────────────────────
+async function checkApi(){
+  try{
+    const r=await fetch(`${API}/health`,{signal:AbortSignal.timeout(3000)});
+    const ok=r.ok;
+    document.getElementById('apiDot').className='status-dot'+(ok?'':' red');
+    document.getElementById('apiStatus').textContent=ok?'ONLINE':'OFFLINE';
+    return ok;
+  }catch{
+    document.getElementById('apiDot').className='status-dot red';
+    document.getElementById('apiStatus').textContent='OFFLINE';
+    return false;
+  }
+}
+checkApi(); setInterval(checkApi,15000);
+
+// ── Load symbols ─────────────────────────────────────────────────────────
+async function loadSymbols(){
+  try{
+    const r=await fetch(`${API}/api/symbols`);
+    const {symbols}=await r.json();
+    document.getElementById('hdrSymbols').textContent=symbols.length;
+
+    // Populate dropdown
+    const sel=document.getElementById('symbolSel');
+    sel.innerHTML=symbols.map(s=>`<option value="${s.symbol}">${s.symbol.toUpperCase()} (${s.rows} rows)</option>`).join('');
+
+    // Populate symbol list
+    const list=document.getElementById('symbolList');
+    list.innerHTML=symbols.map(s=>`
+      <div class="symbol-item${s.symbol===currentSymbol?' active':''}"
+           onclick="selectSymbol('${s.symbol}')">
+        <div class="sym-left">
+          <div class="sym-icon">${s.symbol.slice(0,2).toUpperCase()}</div>
+          <div>
+            <div class="sym-name">${s.symbol.toUpperCase()}</div>
+            <div class="sym-rows">${s.rows} rows${s.trained_at?' · '+s.trained_at.slice(0,10):''}</div>
+          </div>
+        </div>
+        <span class="sym-badge ${s.trained?'trained':'untrained'}">
+          ${s.trained?'✓ trained':'train'}
+        </span>
+      </div>`).join('');
+
+    if(!currentSymbol && symbols.length)
+      selectSymbol(symbols.find(s=>s.trained)?.symbol || symbols[0].symbol);
+  }catch(e){
+    toast('Cannot reach backend. Make sure python app.py is running on port 5000.','error');
+  }
+}
+loadSymbols();
+
+function selectSymbol(sym){
+  currentSymbol=sym;
+  document.getElementById('symbolSel').value=sym;
+  document.querySelectorAll('.symbol-item').forEach(el=>
+    el.classList.toggle('active', el.onclick.toString().includes(`'${sym}'`)));
+}
+
+// ── Train ─────────────────────────────────────────────────────────────────
+async function trainModel(){
+  const sym=document.getElementById('symbolSel').value;
+  if(!sym){toast('Select a symbol first','error');return;}
+  currentSymbol=sym;
+  showLoader(`TRAINING ${sym.toUpperCase()}…`);
+  try{
+    const r=await fetch(`${API}/api/train`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({symbol:sym}),
+    });
+    const data=await r.json();
+    if(data.error){toast(data.error,'error');hideLoader();return;}
+
+    allMetrics=data.metrics;
+    renderModelComparison(data.metrics, data.best_model);
+    document.getElementById('kpiBest').textContent=data.best_model.replace('_',' ');
+    const bestRmse=data.metrics[data.best_model]?.cv?.rmse_mean;
+    document.getElementById('kpiBestRmse').textContent=`CV RMSE: ${bestRmse||'—'}`;
+    // Select best model in dropdown
+    document.getElementById('modelSel').value=data.best_model;
+    toast(`✓ Trained ${sym.toUpperCase()} — best: ${data.best_model}  (${data.rows} rows)`,'success');
+    await loadSymbols();
+  }catch(e){
+    toast('Training failed — is the server running?','error');
+  }finally{hideLoader();}
+}
+
+// ── Predict ───────────────────────────────────────────────────────────────
+async function runPredict(){
+  const sym   = document.getElementById('symbolSel').value;
+  const model = document.getElementById('modelSel').value;
+  const n     = parseInt(document.getElementById('nDays').value)||7;
+  if(!sym){toast('Select a symbol','error');return;}
+  currentSymbol=sym;
+  showLoader(`FORECASTING ${sym.toUpperCase()}…`);
+  try{
+    const r=await fetch(`${API}/api/predict`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({symbol:sym, model, n_days:n}),
+    });
+    const data=await r.json();
+    if(data.error){toast(data.error,'error');hideLoader();return;}
+    lastPrediction=data;
+    renderAll(data);
+    toast(`✓ ${sym.toUpperCase()} forecast ready (${n} days, ${model})`,'success');
+  }catch(e){
+    toast('Prediction failed — try training first','error');
+  }finally{hideLoader();}
+}
+
+// ── Render everything ─────────────────────────────────────────────────────
+function renderAll(data){
+  renderKPIs(data);
+  renderMainChart(data);
+  renderForecastStrip(data);
+  renderAllModels(data);
+  renderIndicatorCharts(data);
+  renderTechSignals(data);
+}
+
+function renderKPIs(data){
+  const lc = data.last_close;
+  document.getElementById('kpiClose').textContent    = '$'+lc.toFixed(2);
+  document.getElementById('kpiCloseDate').textContent = data.last_date;
+
+  const next = data.forecast_prices[0];
+  const chgPct = ((next-lc)/lc*100).toFixed(2);
+  document.getElementById('kpiNext').textContent = '$'+next.toFixed(2);
+  const kniEl = document.getElementById('kpiNextChg');
+  kniEl.textContent = `${chgPct>0?'+':''}${chgPct}%`;
+  kniEl.className   = `kpi-badge ${parseFloat(chgPct)>=0?'up':'dn'}`;
+
+  const prices = data.forecast_prices;
+  const maxP = Math.max(...prices), minP = Math.min(...prices);
+  const maxI = prices.indexOf(maxP), minI = prices.indexOf(minP);
+  document.getElementById('kpiHigh').textContent    = '$'+maxP.toFixed(2);
+  document.getElementById('kpiHighDate').textContent = data.forecast_dates[maxI]||'';
+  document.getElementById('kpiLow').textContent     = '$'+minP.toFixed(2);
+  document.getElementById('kpiLowDate').textContent  = data.forecast_dates[minI]||'';
+}
+
+function switchTab(tab, btn){
+  currentTab=tab;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if(lastPrediction) renderMainChart(lastPrediction);
+}
+
+function renderMainChart(data){
+  const hist = data.historical||[];
+  const ind  = data.indicators||[];
+
+  const hLabels = hist.map(r=>r.Date);
+  const hClose  = hist.map(r=>r.Close);
+  const fLabels = data.forecast_dates||[];
+  const fPrices = data.forecast_prices||[];
+
+  // Combine historical + forecast for price chart
+  const allLabels  = [...hLabels, ...fLabels];
+  const sma5Data   = ind.map(r=>r.SMA_5||null);
+  const sma20Data  = ind.map(r=>r.SMA_20||null);
+  const volData    = hist.map(r=>r.Volume);
+  const rsiData    = ind.map(r=>r.RSI||null);
+  const macdData   = ind.map(r=>r.MACD||null);
+  const signalData = ind.map(r=>r.MACD_Signal||null);
+
+  // Build datasets per tab
+  let datasets=[];
+  const hLen = hLabels.length;
+  const fArr = [...Array(hLen).fill(null), ...fPrices];
+
+  if(currentTab==='price'){
+    datasets=[
+      {
+        label:'Close',data:hClose,
+        borderColor:'#3b82f6',borderWidth:2,
+        backgroundColor:'rgba(59,130,246,.08)',
+        fill:true,tension:.35,pointRadius:0,
+      },
+      {
+        label:'SMA 5',data:sma5Data,
+        borderColor:'rgba(245,158,11,.7)',borderWidth:1.5,
+        fill:false,tension:.35,pointRadius:0,
+        borderDash:[4,4],
+      },
+      {
+        label:'SMA 20',data:sma20Data,
+        borderColor:'rgba(16,185,129,.6)',borderWidth:1.5,
+        fill:false,tension:.35,pointRadius:0,
+        borderDash:[4,4],
+      },
+      {
+        label:'Forecast',data:fArr,
+        borderColor:'rgba(244,63,94,.9)',borderWidth:2.5,
+        backgroundColor:'rgba(244,63,94,.06)',
+        fill:true,tension:.3,
+        borderDash:[6,3],
+        pointRadius:data.forecast_prices.map((_,i)=>i===0?5:3),
+        pointBackgroundColor:'#f43f5e',
+      },
+    ];
+  } else if(currentTab==='volume'){
+    datasets=[{
+      label:'Volume', data:volData,
+      backgroundColor:'rgba(59,130,246,.4)',
+      borderColor:'rgba(59,130,246,.6)',
+      borderWidth:1,type:'bar',
+    }];
+  } else if(currentTab==='rsi'){
+    datasets=[{
+      label:'RSI',data:rsiData,
+      borderColor:'#f59e0b',borderWidth:2,fill:false,tension:.3,pointRadius:0,
+    }];
+  } else if(currentTab==='macd'){
+    datasets=[
+      {label:'MACD',data:macdData,
+       borderColor:'#3b82f6',borderWidth:2,fill:false,tension:.3,pointRadius:0},
+      {label:'Signal',data:signalData,
+       borderColor:'#f43f5e',borderWidth:1.5,fill:false,tension:.3,
+       pointRadius:0,borderDash:[4,4]},
+    ];
+  }
+
+  const labels = currentTab==='price' ? allLabels : hLabels;
+  const minY   = currentTab==='rsi' ? 0 : undefined;
+
+  if(mainChart) mainChart.destroy();
+  mainChart = new Chart(document.getElementById('mainChart'), {
+    type:'line', data:{labels, datasets},
+    options:{
+      ...CHART_OPT('Price', minY),
+      plugins:{
+        ...CHART_OPT().plugins,
+        legend:{
+          display: currentTab!=='volume',
+          labels:{color:'#475569',font:{family:"'IBM Plex Mono',monospace",size:10}},
+        },
+        annotation: currentTab==='rsi' ? {
+          annotations:{
+            ob:{type:'line',yMin:70,yMax:70,borderColor:'rgba(244,63,94,.5)',borderWidth:1},
+            os:{type:'line',yMin:30,yMax:30,borderColor:'rgba(16,185,129,.5)',borderWidth:1},
+          }
+        } : undefined,
+      },
+    },
+  });
+}
+
+function renderForecastStrip(data){
+  const strip=document.getElementById('forecastStrip');
+  const lc=data.last_close;
+  strip.innerHTML=data.forecast_dates.map((dt,i)=>{
+    const p=data.forecast_prices[i];
+    const ref=i===0?lc:data.forecast_prices[i-1];
+    const chg=((p-ref)/ref*100).toFixed(2);
+    const up=parseFloat(chg)>=0;
+    return `<div class="fc-item">
+      <div class="fc-date">${dt}</div>
+      <div class="fc-price">$${p.toFixed(2)}</div>
+      <div class="fc-chg ${up?'up':'dn'}">${up?'▲':'▼'} ${Math.abs(chg)}%</div>
+    </div>`;
+  }).join('');
+}
+
+function renderAllModels(data){
+  const div=document.getElementById('allModels');
+  const lc=data.last_close;
+  const entries=Object.entries(data.all_model_next||{});
+  if(!entries.length){div.innerHTML='<div style="color:var(--text-dim);font-family:IBM Plex Mono,monospace;font-size:11px;text-align:center;padding:12px;">No model data</div>';return;}
+
+  const prices=entries.map(([,v])=>v);
+  const mn=Math.min(...prices), mx=Math.max(...prices);
+
+  div.innerHTML=`<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;">
+    ${entries.map(([name,price])=>{
+      const chgPct=((price-lc)/lc*100).toFixed(2);
+      const up=parseFloat(chgPct)>=0;
+      const active=name===data.model_used;
+      return `<div style="
+        padding:12px 10px;border-radius:8px;text-align:center;
+        border:1px solid ${active?'var(--blue)':'var(--border)'};
+        background:${active?'rgba(59,130,246,.1)':'rgba(255,255,255,.02)'};
+        transition:all .2s;cursor:default;
+      ">
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text-dim);letter-spacing:1px;margin-bottom:6px;">${name}</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:17px;color:var(--white);">$${price.toFixed(2)}</div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:${up?'var(--green)':'var(--red)'};margin-top:3px;">${up?'▲':'▼'} ${Math.abs(chgPct)}%</div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function renderModelComparison(metrics, best){
+  const div=document.getElementById('modelCompare');
+  const rows=Object.entries(metrics).sort(
+    ([a],[b])=>metrics[a].cv.rmse_mean - metrics[b].cv.rmse_mean
+  );
+  div.innerHTML=`<table class="model-table">
+    <thead>
+      <tr>
+        <th>Model</th>
+        <th>RMSE</th>
+        <th>MAE</th>
+        <th>R²</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rows.map(([name,m])=>`
+        <tr${name===best?' class="best"':''}>
+          <td><span class="model-name-cell">${name===best?'<span class="best-star">★</span>':''} ${name}</span></td>
+          <td>${m.cv.rmse_mean}</td>
+          <td>${m.cv.mae_mean}</td>
+          <td>${m.cv.r2_mean}</td>
+        </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+function renderTechSignals(data){
+  const ind=data.indicators||[];
+  if(!ind.length) return;
+  const last=ind[ind.length-1];
+  const el=document.getElementById('techSignals');
+
+  const rsi=parseFloat(last.RSI||50);
+  const macd=parseFloat(last.MACD||0);
+  const ret=parseFloat(last.Return||0)*100;
+  const vol=parseFloat(last.Volatility10||0)*100;
+
+  const rsiColor = rsi>70?'red':rsi<30?'green':'blue';
+  const macdColor = macd>0?'green':'red';
+  const retColor  = ret>0?'green':'red';
+
+  el.innerHTML=`
+    <div class="metric-bar">
+      <div class="metric-bar-header">
+        <span class="metric-bar-label">RSI (14)</span>
+        <span class="metric-bar-val">${rsi.toFixed(1)}</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill ${rsiColor}" style="width:${Math.min(rsi,100)}%"></div></div>
+    </div>
+    <div class="metric-bar">
+      <div class="metric-bar-header">
+        <span class="metric-bar-label">MACD</span>
+        <span class="metric-bar-val">${macd.toFixed(4)}</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill ${macdColor}" style="width:${Math.min(Math.abs(macd)*20+30,100)}%"></div></div>
+    </div>
+    <div class="metric-bar">
+      <div class="metric-bar-header">
+        <span class="metric-bar-label">Daily Return</span>
+        <span class="metric-bar-val">${ret.toFixed(3)}%</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill ${retColor}" style="width:${Math.min(Math.abs(ret)*10+20,100)}%"></div></div>
+    </div>
+    <div class="metric-bar">
+      <div class="metric-bar-header">
+        <span class="metric-bar-label">Volatility 10d</span>
+        <span class="metric-bar-val">${vol.toFixed(3)}%</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill gold" style="width:${Math.min(vol*40,100)}%"></div></div>
+    </div>`;
+}
+
+function renderIndicatorCharts(data){
+  const ind=data.indicators||[];
+  const labels=ind.map(r=>r.Date);
+
+  // RSI
+  if(rsiChart) rsiChart.destroy();
+  rsiChart=new Chart(document.getElementById('rsiChart'),{
+    type:'line',
+    data:{
+      labels,
+      datasets:[
+        {label:'RSI',data:ind.map(r=>r.RSI||null),
+         borderColor:'#f59e0b',borderWidth:1.5,fill:false,tension:.3,pointRadius:0},
+        {label:'OB',data:ind.map(()=>70),
+         borderColor:'rgba(244,63,94,.35)',borderWidth:1,fill:false,pointRadius:0,borderDash:[3,3]},
+        {label:'OS',data:ind.map(()=>30),
+         borderColor:'rgba(16,185,129,.35)',borderWidth:1,fill:false,pointRadius:0,borderDash:[3,3]},
+      ]
+    },
+    options:{...CHART_OPT('RSI',0),
+      scales:{x:{...CHART_OPT().scales.x,ticks:{maxTicksLimit:5,maxRotation:0}},
+              y:{...CHART_OPT().scales.y,min:0,max:100}}},
+  });
+
+  // MACD
+  if(macdChart) macdChart.destroy();
+  macdChart=new Chart(document.getElementById('macdChart'),{
+    type:'line',
+    data:{
+      labels,
+      datasets:[
+        {label:'MACD',data:ind.map(r=>r.MACD||null),
+         borderColor:'#3b82f6',borderWidth:1.5,fill:false,tension:.3,pointRadius:0},
+        {label:'Signal',data:ind.map(r=>r.MACD_Signal||null),
+         borderColor:'#f43f5e',borderWidth:1,fill:false,tension:.3,
+         pointRadius:0,borderDash:[4,4]},
+      ]
+    },
+    options:{...CHART_OPT('MACD'),
+      scales:{x:{...CHART_OPT().scales.x,ticks:{maxTicksLimit:5,maxRotation:0}},
+              y:{...CHART_OPT().scales.y}}},
+  });
+
+  // Bollinger Bands
+  if(bbChart) bbChart.destroy();
+  bbChart=new Chart(document.getElementById('bbChart'),{
+    type:'line',
+    data:{
+      labels,
+      datasets:[
+        {label:'Upper',data:ind.map(r=>r.BB_Upper||null),
+         borderColor:'rgba(59,130,246,.5)',borderWidth:1,fill:false,pointRadius:0,borderDash:[3,3]},
+        {label:'Close',data:data.historical?.slice(-ind.length).map(r=>r.Close)||[],
+         borderColor:'#94a3b8',borderWidth:1.5,fill:false,tension:.3,pointRadius:0},
+        {label:'Lower',data:ind.map(r=>r.BB_Lower||null),
+         borderColor:'rgba(59,130,246,.5)',borderWidth:1,fill:'-1',
+         backgroundColor:'rgba(59,130,246,.04)',pointRadius:0,borderDash:[3,3]},
+      ]
+    },
+    options:{...CHART_OPT('Price'),
+      scales:{x:{...CHART_OPT().scales.x,ticks:{maxTicksLimit:5,maxRotation:0}},
+              y:{...CHART_OPT().scales.y}}},
+  });
+}
+
+function clearAll(){
+  lastPrediction=null;
+  if(mainChart){mainChart.destroy();mainChart=null;}
+  if(rsiChart){rsiChart.destroy();rsiChart=null;}
+  if(macdChart){macdChart.destroy();macdChart=null;}
+  if(bbChart){bbChart.destroy();bbChart=null;}
+  ['kpiClose','kpiNext','kpiBest','kpiHigh','kpiLow'].forEach(id=>
+    document.getElementById(id).textContent='—');
+  document.getElementById('forecastStrip').innerHTML=
+    '<div class="empty-state" style="height:80px;padding:20px;width:100%;"><div class="empty-desc">Run prediction to see forecasted prices</div></div>';
+  document.getElementById('allModels').innerHTML=
+    '<div class="empty-state" style="height:100px;padding:20px;"><div class="empty-desc">Predict to compare all 5 models</div></div>';
+  document.getElementById('techSignals').innerHTML=
+    '<div style="font-family:IBM Plex Mono,monospace;font-size:11px;color:var(--text-dim);text-align:center;padding:12px;">Predict to see signals</div>';
+  toast('Dashboard reset','info');
+}
+</script>
+</body>
+</html>
